@@ -108,6 +108,16 @@ details summary { cursor: pointer; }
 details ul { margin: 8px 0 0; padding-left: 18px; }
 a { color: var(--brass); }
 
+@media (min-width: 861px) and (max-height: 820px) {
+  #panel { padding: 12px; gap: 8px; }
+  #panel section { gap: 7px; }
+  .dial svg { width: 132px; }
+  #roundCount { font-size: 42px; }
+  #triggerButton { padding: 10px; font-size: 17px; }
+  #fireHint { min-height: 0; }
+  button { padding-block: 5px; }
+  .check { padding: 0; }
+}
 @media (max-width: 860px) {
   body { overflow: auto; }
   #stage { position: sticky; top: 0; height: 62svh; inset: auto; }
@@ -168,10 +178,11 @@ a { color: var(--brass); }
         <li>탄창 30발, 분당 700~900발</li>
         <li><a href="https://en.wikipedia.org/wiki/Daewoo_Precision_Industries_K2" target="_blank" rel="noreferrer">Wikipedia: Daewoo K2</a></li>
         <li><a href="https://commons.wikimedia.org/wiki/File:Daewoo_K2_rifle_1_noBG.png" target="_blank" rel="noreferrer">외형 기준 사진 (Shotgunlee, CC BY-SA 4.0)</a></li>
-        <li><a href="https://www.tiropratico.com/manuali-pdf/2015-D/Daewoo%20Dr200.pdf" target="_blank" rel="noreferrer">DR200 사용설명서 (분해 순서)</a></li>
+        <li>분해 순서: DR200(K2 민수형) 사용설명서</li>
         <li><a href="https://regimentals.jugem.jp/?eid=1785" target="_blank" rel="noreferrer">분해 사진 (Chicago Blog)</a></li>
       </ul>
       <p class="muted">외형과 야전 분해 수준의 부품만 만든 감상용 모델입니다. 폭과 내부 부품 치수는 추정값이며 격발기구 내부는 없습니다.</p>
+      <p class="muted">3D 모델: <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></p>
     </details>
   </section>
 
@@ -197,7 +208,7 @@ a { color: var(--brass); }
     <div class="dial">
       <svg viewBox="0 0 200 200" role="img" aria-label="조정간">
         <circle cx="100" cy="100" r="44" fill="#22261d" stroke="#474d3c"/>
-        <g id="lever" style="transform-origin: 0 0; transform-box: view-box">
+        <g id="lever" style="transform-origin: 100px 100px; transform-box: view-box">
           <path d="M100 86 C118 84 138 90 158 100 C138 110 118 116 100 114 A14 14 0 0 1 100 86 Z" fill="#8d9079" stroke="#c9cbb6"/>
         </g>
         <circle cx="100" cy="100" r="9" fill="#d9dbc8"/>

@@ -292,7 +292,8 @@ export function createFire(app, audio) {
     $('boltState').textContent = state.held ? '노리쇠 후퇴 고정' : '노리쇠 폐쇄';
     $('boltState').dataset.on = !state.held;
     $('shotCount').textContent = String(state.shots);
-    $('lever').setAttribute('transform', `rotate(${-SELECTOR_ANGLE[state.selector]} 100 100)`);
+    // a CSS rotation about the hub, so that the transition keeps the lever on its pivot
+    $('lever').style.transform = `rotate(${-SELECTOR_ANGLE[state.selector]}deg)`;
     const hint = state.stripAt >= 0 ? '노리쇠가 뒤로 갔다가 다음 탄을 밀어 넣습니다.'
       : state.held ? (state.rounds ? '노리쇠 멈치(B)를 눌러 다음 탄을 장전하세요.' : '탄창이 비었습니다. 탄창 교체(R).')
       : !state.chambered ? '장전손잡이(C)를 당겨 첫 탄을 장전하세요.'

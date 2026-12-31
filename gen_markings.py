@@ -1,83 +1,60 @@
 """Write the receiver markings as Sculta extrusions (Sculta's text3d has no Hangul glyphs).
 
-Glyph outlines come from NanumGothic (SIL OFL). Coordinates use the same photo pixels as
-k2.sculta: u grows rearward, v grows downward, 1 px = 980/1707 mm.
+Glyph shapes come from Noto Sans KR (SIL Open Font License 1.1, see THIRD_PARTY_NOTICES.md): each line is
+rasterised large and traced back to polygons, which also merges the overlapping strokes of the variable font.
+Set NOTO_SANS_KR to the font file if it is not in the Windows font folder.
+Coordinates use the same photo pixels as k2.sculta: u grows rearward, v grows downward, 1 px = 980/1707 mm.
 """
-from fontTools.pens.basePen import BasePen
-from fontTools.ttLib import TTFont
+import os
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 S = 980 / 1707
-FONT = TTFont(r"C:\Windows\Fonts\NanumGothic.ttf")
-GLYPHS = FONT.getGlyphSet()
-CMAP = FONT.getBestCmap()
-CAP_UNITS = 760  # approximate Hangul glyph height in font units
+FONT_FILE = os.environ.get("NOTO_SANS_KR", r"C:\Windows\Fonts\NotoSansKR-VF.ttf")
+SIZE = 400  # raster size in pixels
+FONT = ImageFont.truetype(FONT_FILE, SIZE)
+FONT.set_variation_by_axes([500])
 
 
-class Flatten(BasePen):
-    def __init__(self, steps=4):
-        super().__init__(GLYPHS)
-        self.contours, self.points, self.steps = [], [], steps
-
-    def _moveTo(self, p):
-        self.points = [p]
-
-    def _lineTo(self, p):
-        self.points.append(p)
-
-    def _qCurveToOne(self, p1, p2):
-        p0 = self.points[-1]
-        for i in range(1, self.steps + 1):
-            t = i / self.steps
-            a, b, c = (1 - t) ** 2, 2 * (1 - t) * t, t * t
-            self.points.append((a * p0[0] + b * p1[0] + c * p2[0], a * p0[1] + b * p1[1] + c * p2[1]))
-
-    def _closePath(self):
-        pts = []
-        for p in self.points:
-            if not pts or abs(p[0] - pts[-1][0]) + abs(p[1] - pts[-1][1]) > 8:
-                pts.append(p)
-        if len(pts) > 2 and abs(pts[0][0] - pts[-1][0]) + abs(pts[0][1] - pts[-1][1]) <= 8:
-            pts.pop()
-        if len(pts) > 2:
-            self.contours.append(pts)
-        self.points = []
-
-    _endPath = _closePath
-
-
-def inside(pt, poly):
-    x, y, hit = pt[0], pt[1], False
-    for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
-        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
-            hit = not hit
-    return hit
+def reference_height(char):
+    top, bottom = FONT.getbbox(char, anchor="ls")[1::2]
+    return bottom - top
 
 
 def shapes(text):
-    """Yield (outer, holes) loops of `text` in font units, laid out left to right."""
-    cursor = 0
-    for ch in text:
-        name = CMAP[ord(ch)]
-        pen = Flatten()
-        GLYPHS[name].draw(pen)
-        loops = [[(x + cursor, y) for x, y in c] for c in pen.contours]
-        depth = [sum(inside(c[0], o) for o in loops if o is not c) for c in loops]
-        for i, loop in enumerate(loops):
-            if depth[i] % 2 == 0:
-                holes = [h for j, h in enumerate(loops) if depth[j] == depth[i] + 1 and inside(h[0], loop)]
-                yield loop, holes
-        cursor += GLYPHS[name].width
+    """Yield (outer, holes) polygons of `text` in raster pixels relative to the left end of the baseline."""
+    left, top, right, bottom = FONT.getbbox(text, anchor="ls")
+    pad = 8
+    canvas = Image.new("L", (right - left + 2 * pad, bottom - top + 2 * pad), 0)
+    ImageDraw.Draw(canvas).text((pad - left, pad - top), text, font=FONT, fill=255, anchor="ls")
+    mask = (np.array(canvas) >= 128).astype(np.uint8)
+    contours, tree = cv2.findContours(mask, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+    origin = np.array((pad - left, pad - top))
+
+    def simple(contour):
+        return cv2.approxPolyDP(contour, 1.6, True)[:, 0, :] - origin
+
+    for i, contour in enumerate(contours):
+        if tree[0][i][3] >= 0:  # a hole, listed with its outer loop
+            continue
+        holes, child = [], tree[0][i][2]
+        while child >= 0:
+            holes.append(simple(contours[child]))
+            child = tree[0][child][0]
+        yield simple(contour), [h for h in holes if len(h) > 2]
 
 
 def fmt(loop, u0, v0, k):
-    pts = [((1000 - (u0 + x * k)) * S, (227 - (v0 - y * k)) * S) for x, y in loop]
+    pts = [((1000 - (u0 + x * k)) * S, (227 - (v0 + y * k)) * S) for x, y in loop]
     return "[" + ", ".join(f"({x:.3f}, {z:.3f})" for x, z in pts) + "]"
 
 
 def line(name, text, u_left, v_base, height_px, y0, y1):
-    k = height_px / CAP_UNITS
+    k = height_px / reference_height("한" if ord(text[0]) > 127 else "M")
     solids = []
-    for outer, holes in shapes(text.replace(" ", "\u00a0")):
+    for outer, holes in shapes(text):
         extra = f", holes=[{', '.join(fmt(h, u_left, v_base, k) for h in holes)}]" if holes else ""
         solids.append(f'extrude2d({fmt(outer, u_left, v_base, k)}, {y0}, {y1}{extra}, plane="xz")')
     rest = f" | add([{', '.join(solids[1:])}])" if len(solids) > 1 else ""
@@ -87,15 +64,15 @@ def line(name, text, u_left, v_base, height_px, y0, y1):
 
 LINES = [
     # name, text, left u, baseline v, glyph height (px), y range on the receiver face
-    ("mark_country", "대한민국", 988, 273.5, 11.5, 15.05, 15.45),
-    ("mark_caliber", "5.56MM K2", 989, 286, 7.2, 15.05, 15.45),
-    ("mark_safe", "안전", 1167, 275, 9, 13.35, 13.75),
-    ("mark_semi", "단발", 1218, 267, 9, 13.35, 13.75),
-    ("mark_auto", "연발", 1251, 286, 9, 13.35, 13.75),
-    ("mark_burst", "점사", 1219, 305, 9, 13.35, 13.75),
+    ("mark_country", "대한민국", 988, 273.5, 10.6, 15.05, 15.45),
+    ("mark_caliber", "5.56MM K2", 989, 286, 6.2, 15.05, 15.45),
+    ("mark_safe", "안전", 1167, 275, 8.4, 13.35, 13.75),
+    ("mark_semi", "단발", 1218, 267, 8.4, 13.35, 13.75),
+    ("mark_auto", "연발", 1251, 286, 8.4, 13.35, 13.75),
+    ("mark_burst", "점사", 1219, 305, 8.4, 13.35, 13.75),
 ]
 
 with open("k2_markings.sculta", "w", encoding="utf-8") as f:
-    f.write("# Generated by gen_markings.py - do not edit by hand.\n")
+    f.write("# Generated by gen_markings.py from Noto Sans KR (SIL OFL 1.1) - do not edit by hand.\n")
     f.write("\n".join(line(*args) for args in LINES) + "\n")
 print("wrote k2_markings.sculta", len(LINES))
