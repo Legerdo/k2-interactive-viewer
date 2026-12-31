@@ -1,0 +1,107 @@
+# Field-strip parts (visual shapes, not engineering geometry). Included at the end of k2.sculta.
+# Order and part list follow the DR200 (civilian K2) operator's manual, stripping steps 1-19.
+# No fire-control parts are modelled.
+def xbar(r, x0, x1, z=0, y=0, segs=32) = cyl(r, x1 - x0, axis=x, segs=segs, at=((x0 + x1) / 2, y, z))
+def ybar(r, y0, y1, x, z, segs=32) = cyl(r, y1 - y0, axis=y, segs=segs, at=(x, (y0 + y1) / 2, z))
+def zbar(r, z0, z1, x, y=0, segs=32) = cyl(r, z1 - z0, axis=z, segs=segs, at=(x, y, (z0 + z1) / 2))
+def bx(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+Zr = 22.96
+
+# ---------------- bolt carrier group (carrier rear stays in front of the receiver end at full recoil) ----------------
+_lugs = [bx(4, 13, -2.0, 2.0, 6.2, 9.2) | rot(a, 0, 0) for a in [0, 45, 90, 135, 180, 270, 315]]
+bolt = xbar(6.4, -40, 6) | add(xbar(7.4, -8, -4)) | add(xbar(7.0, 2, 13)) | add(_lugs)
+  | cut(xbar(4.9, 11.6, 16)) | cut(xbar(1.25, -44, 14)) | cut(zbar(3.05, -10, 10, -24)) | cut(bx(-6, 14, -11, -5.2, -2.6, 2.6))
+  | mat("bolt_steel", color=(0.22, 0.22, 0.23), metallic=0.85, roughness=0.3) | group("strip/bcg")
+extractor = bx(-5, 12, -7.4, -5.4, -2.3, 2.3) | add(bx(11, 14.2, -7.4, -4.4, -2.3, 2.3)) | add(bx(-5, -2, -7.4, -4.4, -2.3, 2.3))
+  | cut(zbar(1.05, -5, 5, 1.5, -6.3))
+  | mat("black_steel", color=(0.09, 0.09, 0.095), metallic=0.7, roughness=0.38) | group("strip/bcg")
+extractor_pin = zbar(1.0, -6.0, 6.0, 1.5, -6.3, 16)
+  | mat("chrome", color=(0.6, 0.61, 0.62), metallic=0.95, roughness=0.25) | group("strip/bcg")
+
+_carrier_cuts = [xbar(6.65, -42, 2), bx(-70, -8, -14, 14, 11.3, 16), zbar(3.2, -1, 20, -24), ybar(1.65, -16, 16, -69, 0), bx(-66, -44, 10.9, 16, -3.6, 3.6), bx(-66, -44, -16, -10.9, -3.6, 3.6), xbar(2.2, -100, -38), xbar(3.5, -100, -80), bx(-28.4, -21.6, -8.2, -1.8, 9.4, 16)]
+carrier = xbar(12.2, -86, 0, segs=48) | add(xbar(10.2, -92, -86, segs=48)) | add(bx(-58, -34, -5, 5, 9, 14.4))
+  | cut(_carrier_cuts)
+  | mat("black_steel", color=(0.09, 0.09, 0.095), metallic=0.7, roughness=0.38) | group("strip/bcg")
+
+cam_pin = zbar(2.95, -5.6, 12.6, -24) | add(bx(-27.8, -20.2, -3.6, 3.6, 11.4, 13.8)) | cut(xbar(1.3, -34, -14))
+  | mat("chrome", color=(0.6, 0.61, 0.62), metallic=0.95, roughness=0.25) | group("strip/bcg")
+firing_pin = xbar(1.1, -18, 9.6, segs=16) | add(xbar(1.9, -86, -16, segs=24)) | add(xbar(3.2, -66, -62)) | add(xbar(2.6, -92, -80))
+  | mat("chrome", color=(0.6, 0.61, 0.62), metallic=0.95, roughness=0.25) | group("strip/bcg")
+retaining_pin = ybar(1.45, -13.5, 12.0, -69, 0, 16) | add(torus(2.7, 0.9, segs=24, rings=12) | rot(90, 0, 0) | move(-69, -14.6, 0))
+  | mat("chrome", color=(0.6, 0.61, 0.62), metallic=0.95, roughness=0.25) | group("strip/bcg")
+
+# ---------------- operating rod and gas piston (long stroke); the recoil spring lives inside it ----------------
+_rod_grooves = [pipe(6.0, 4.0, 1.2, segs=40) | rot(0, 90, 0) | move(x, 0, Zr) for x in [338, 343]]
+_rod_body = bx(-72, -16, -5.8, 5.8, 14.6, 26.5) | add(xbar(6.5, -70, 22, z=Zr)) | add(bx(-62, -40, -4.4, 4.4, 11.4, 15))
+oprod = _rod_body | add(xbar(4.6, 18, 334, z=Zr)) | add(xbar(5.0, 332, 348, z=Zr))
+  | cut(xbar(5.0, -75, 16, z=Zr)) | cut(_rod_grooves) | cut(bx(-28.4, -21.6, -8, -2, 10, 16.4)) | cut(ybar(1.3, -8, 8, 318, Zr))
+  | mat("chrome", color=(0.55, 0.56, 0.57), metallic=0.95, roughness=0.28) | group("strip/gas")
+
+charging_handle = bx(-28, -22, -17.5, -4, 10.4, 15.8) | add(bx(-29, -21, -19.6, -15.4, 11, 23)) | add(ybar(8.0, -33, -17.6, -25, 23, 40))
+  | cut(ybar(4.7, -40, -27.5, -25, 23)) | cut([pipe(9.4, 7.3, 0.9, segs=48) | rot(90, 0, 0) | move(-25, y, 23) for y in [-30.5, -28.3, -21.5]])
+  | mat("black_steel", color=(0.09, 0.09, 0.095), metallic=0.7, roughness=0.38) | group("strip/handle")
+
+# ---------------- recoil spring assembly ----------------
+_block = circle2d(6.7, at=(0, Zr)) | union2d(rect2d(9, 15, at=(0, 21.5)))
+supporter = extrude2d(_block, -185.5, -172, plane="yz") | add(zbar(4.4, 27, 40.5, -179.7)) | add(ellipsoid(5.6, 5.6, 4.0, at=(-179.7, 0, 40.5)))
+  | add(xbar(4.6, -172, -168, z=Zr)) | cut([bx(-183.5, -176, -8, 8, 42.6, 43.4), bx(-183.5, -176, -8, 8, 40.6, 41.4)])
+  | mat("black_steel", color=(0.09, 0.09, 0.095), metallic=0.7, roughness=0.38) | group("strip/recoil")
+recoil_rod = xbar(2.4, -170, 14, z=Zr) | add(xbar(3.4, -72, -69, z=Zr)) | add(xbar(3.0, 8, 12, z=Zr))
+  | mat("spring_steel", color=(0.30, 0.30, 0.31), metallic=0.9, roughness=0.35) | group("strip/recoil")
+recoil_bushing = xbar(4.5, 12, 17, z=Zr) | cut(xbar(2.5, 0, 30, z=Zr))
+  | mat("black_steel", color=(0.09, 0.09, 0.095), metallic=0.7, roughness=0.38) | group("strip/recoil")
+# two halves because tube() takes at most 256 path points: 12 per turn, 20 turns each
+def coil_pts(x0, i0) = [(x0 + 90 * i / 240, 3.9 * cos(pi * (i + i0) / 6), Zr + 3.9 * sin(pi * (i + i0) / 6)) for i in range(241)]
+recoil_spring = tube(coil_pts(-168, 0), r=0.62)
+  | mat("spring_steel", color=(0.30, 0.30, 0.31), metallic=0.9, roughness=0.35) | group("strip/spring")
+recoil_spring_b = tube(coil_pts(-78, 240), r=0.62)
+  | mat("spring_steel", color=(0.30, 0.30, 0.31), metallic=0.9, roughness=0.35) | group("strip/spring")
+
+# ---------------- gas regulator (marked O L M S) ----------------
+_knurl = [bx(350, 357, -0.45, 0.45, 8.0, 10) | rot(a, 0, 0) | move(0, 0, Zr) for a in [i * 15 for i in range(24)]]
+regulator = xbar(8.6, 351, 358.2, z=Zr, segs=48) | add(xbar(5.3, 344, 352, z=Zr)) | cut(_knurl)
+  | cut(cyl(2.6, 5, axis=x, segs=6), at=(358.2, 0, Zr))
+  | mat("black_steel", color=(0.09, 0.09, 0.095), metallic=0.7, roughness=0.38) | group("strip/regulator")
+
+# ---------------- handguard halves and their screw ----------------
+_cap = loft([xst(697, 164, 271, 24.6), xst(680, 166, 266, 23.5), xst(672, 167, 251, 20), xst(618, 167, 251, 18.5), xst(614, 170, 248, 17)]) | rot(0, 90, 0)
+_hg = loft([xst(956, 169, 268, 23.0, 2.4), xst(948, 165, 272, 25.8, 2.4), xst(938, 165, 274.5, 25.8, 2.4), xst(935, 166, 273.5, 24.8, 2.4), xst(720, 165, 272, 25.0, 2.4), xst(700, 165, 270, 24.8, 2.4), xst(694, 166, 268, 24.2, 2.4)]) | rot(0, 90, 0)
+_ribs = [capsule(2.3, fx(702) - fx(928)) | rot(0, 90, 0) | move((fx(702) + fx(928)) / 2, sy * ry, fz(v)) for sy in [-1, 1] for (v, ry) in [(184, 20.4), (202, 23.6), (220, 24.2), (243, 22.4)]]
+_slot_sh = slot2d(21, 5.6, at=(fx(649), fz(242.5)))
+_bore_sh = circle2d(12.4) | union2d(circle2d(8.2, at=(0, Zr))) | union2d(rect2d(13, 16, at=(0, 13)))
+_bore = extrude2d(_bore_sh, fx(975), fx(600), plane="yz")
+_hg_all = _cap | add(_hg) | add(_ribs) | cut(_bore) | cut([ybar(3.0, -40, 40, fx(624), fz(199)), slab(622.9, 625.1, 194, 204, -23, -18.4), slab(622.9, 625.1, 194, 204, 18.4, 23)])
+  | cut([extrude2d(_slot_sh, 16.5, 30, plane="xz"), extrude2d(_slot_sh, -30, -16.5, plane="xz")])
+handguard_l = _hg_all | intersect(bx(-50, 260, 0.12, 40, -60, 60))
+  | mat("polymer", color=(0.06, 0.06, 0.07), metallic=0.0, roughness=0.4) | group("strip/guard_l")
+handguard_r = _hg_all | intersect(bx(-50, 260, -40, -0.12, -60, 60))
+  | mat("polymer", color=(0.06, 0.06, 0.07), metallic=0.0, roughness=0.4) | group("strip/guard_r")
+_sleeve = extrude2d(_bore_sh | cut2d(circle2d(11.4)) | cut2d(circle2d(7.3, at=(0, Zr))) | cut2d(rect2d(11.2, 16, at=(0, 13))), fx(935), fx(702), plane="yz")
+liner_l = _sleeve | intersect(bx(-50, 260, 0.2, 40, -60, 60))
+  | mat("aluminium", color=(0.55, 0.56, 0.57), metallic=0.9, roughness=0.45) | group("strip/guard_l")
+liner_r = _sleeve | intersect(bx(-50, 260, -40, -0.2, -60, 60))
+  | mat("aluminium", color=(0.55, 0.56, 0.57), metallic=0.9, roughness=0.45) | group("strip/guard_r")
+hg_screw = ybar(2.85, -19.0, 17.0, fx(624), fz(199)) | add(ybar(3.9, 16.6, 19.6, fx(624), fz(199))) | cut(bx(fx(624) - 0.55, fx(624) + 0.55, 18.6, 22, fz(199) - 5, fz(199) + 5))
+  | mat("black_steel", color=(0.12, 0.12, 0.12), metallic=0.7, roughness=0.4) | group("strip/screw")
+hg_washer = pipe(4.3, 3.0, 0.9, segs=32) | rot(90, 0, 0) | move(fx(624), -19.3, fz(199))
+  | mat("chrome", color=(0.55, 0.56, 0.57), metallic=0.95, roughness=0.3) | group("strip/screw")
+
+# ---------------- 30-round magazine ----------------
+_mag_side = [(984, 249), (1090, 249), (1090, 320), (1087, 360), (1081, 405), (1072, 452), (1058, 505), (1040, 556), (942, 522), (956, 478), (968, 432), (976, 388), (982, 345), (984, 300)]
+_mag_in = [(986.2, 236), (1087.8, 236), (1087.8, 320), (1084.8, 360), (1078.8, 405), (1069.8, 452), (1055.8, 505), (1038.5, 551), (945, 519), (958.2, 478), (970.2, 432), (978.2, 388), (984.2, 345), (986.2, 300)]
+_rib_pts = [(318, 984, 1090), (345, 982, 1088), (388, 976, 1083), (432, 968, 1076), (478, 956, 1064), (522, 944, 1050)]
+_mag_ribs = [tube([(fx(fu + f * (ru - fu)), sy * 11.15, fz(v)) for (v, fu, ru) in _rib_pts], r=1.55) for sy in [-1, 1] for f in [0.30, 0.66]]
+_spine = tube([(fx(u), 0, fz(v)) for (v, u) in [(352, 1087.3), (405, 1080.0), (452, 1071.0), (505, 1057.0), (540, 1045.6)]], r=2.0)
+_front_ridge = tube([(fx(u), 0, fz(v)) for (v, u) in [(352, 981.8), (405, 973.6), (452, 963.0), (505, 948.0), (518, 944.0)]], r=1.4)
+_feed = [slab(1006, 1080, 246.5, 251.5, 6.6, 11.3), slab(1006, 1080, 246.5, 251.5, -11.3, -6.6)]
+_catch = slab(1046, 1068, 279, 291, 10.0, 13)
+magazine = side(_mag_side, -11.3, 11.3) | add(_mag_ribs) | add(_spine) | add(_front_ridge) | cut(side(_mag_in, -10.3, 10.3))
+  | add(_feed) | cut(_catch)
+  | mat("magazine", color=(0.135, 0.135, 0.145), metallic=0.65, roughness=0.42) | group("strip/magazine")
+mag_floor = side([(937, 517), (1044, 555), (1039.5, 568), (932.5, 530)], -12.7, 12.7) | add(side([(950, 530), (968, 536.4), (965, 544.6), (947, 538.2)], -4.5, 4.5))
+  | add(side([(1018, 556), (1030, 560.3), (1027.6, 566.9), (1015.6, 562.6)], -5.5, 5.5))
+  | mat("magazine", color=(0.135, 0.135, 0.145), metallic=0.65, roughness=0.42) | group("strip/magazine")
+follower = side([(988.5, 283), (1085.5, 283), (1085.5, 300), (988.5, 300)], -10.0, 10.0) | add(side([(992, 276), (1070, 280), (1070, 284), (992, 284)], -8.5, -0.5))
+  | mat("follower", color=(0.20, 0.25, 0.15), metallic=0.0, roughness=0.55) | group("strip/magazine")
+mag_spring = tube([(fx(u), 0, fz(v)) for (u, v) in [(1070, 304), (996, 320), (1076, 339), (992, 357), (1070, 376), (986, 394), (1063, 413), (978, 431), (1055, 450), (968, 468), (1046, 486), (958, 502), (1033, 518), (955, 520)]], r=0.9)
+  | mat("spring_steel", color=(0.30, 0.30, 0.31), metallic=0.9, roughness=0.35) | group("strip/magazine")

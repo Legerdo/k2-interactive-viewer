@@ -1,0 +1,16 @@
+units("mm")
+# 5.56 x 45 mm display round (case head at x = 0, tip toward +x) and a fired case beside it.
+def xbar(r, x0, x1, y=0, segs=32) = cyl(r, x1 - x0, axis=x, segs=segs, at=((x0 + x1) / 2, y, 0))
+_case_pts = [(0, 0), (4.79, 0), (4.79, 1.15), (4.15, 1.15), (4.15, 2.0), (4.79, 2.9), (4.50, 36.5), (3.22, 39.6), (3.22, 44.7), (2.86, 44.7), (2.86, 40.0), (3.95, 36.0), (4.05, 6.0), (0, 6.0)]
+round_case = revolve(_case_pts, segs=40) | cut(cyl(2.3, 2.0, at=(0, 0, 0))) | rot(0, 90, 0)
+  | mat("brass", color=(0.86, 0.66, 0.30), metallic=1.0, roughness=0.28) | group("round")
+round_primer = xbar(2.22, 0.08, 1.05)
+  | mat("primer", color=(0.72, 0.62, 0.45), metallic=1.0, roughness=0.35) | group("round")
+round_bullet = revolve([(0, 37), (2.84, 37), (2.84, 46), (2.72, 49), (2.35, 52), (1.72, 54.7), (1.1, 56.2), (0, 56.2)], segs=40) | rot(0, 90, 0)
+  | mat("copper", color=(0.83, 0.47, 0.30), metallic=1.0, roughness=0.3) | group("round")
+round_tip = revolve([(0, 56.25), (1.09, 56.25), (0.55, 57.1), (0, 57.4)], segs=40) | rot(0, 90, 0)
+  | mat("tip_green", color=(0.05, 0.35, 0.16), metallic=0.3, roughness=0.45) | group("round")
+casing = revolve(_case_pts, segs=40) | cut(cyl(2.86, 40, at=(0, 0, 25))) | cut(cyl(2.3, 2.0, at=(0, 0, 0))) | rot(0, 90, 0) | move(0, 80, 0)
+  | mat("brass", color=(0.80, 0.60, 0.27), metallic=1.0, roughness=0.34) | group("casing")
+casing_primer = xbar(2.22, 0.45, 1.05, y=80)
+  | mat("primer", color=(0.55, 0.48, 0.36), metallic=1.0, roughness=0.45) | group("casing")

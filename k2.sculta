@@ -1,0 +1,165 @@
+units("mm")
+# Daewoo K2 assault rifle - exterior display model, no internal mechanism.
+# Outline traced from "Daewoo K2 rifle 1 noBG.png" (Shotgunlee, Wikimedia Commons, CC BY-SA 4.0).
+# Coordinates are pixels of that left-side photo (u grows rearward, v grows down), converted to mm.
+# Model axes: +X muzzle, +Z up, +Y left side. Scale: 980 mm overall length = 1707 px; bore axis v = 227.
+# Widths (Y) are estimates: no top or front view was available.
+S = 980 / 1707
+def fx(u) = (1000 - u) * S
+def fz(v) = (227 - v) * S
+def P(pts) = [((1000 - u) * S, (227 - v) * S) for (u, v) in pts]
+def sgnpow(c, e) = (1 if c >= 0 else -1) * pow(abs(c), e)
+def oval(zt, zb, hw, n=2.6, m=40) = [(-((zt + zb) / 2 + (zt - zb) / 2 * sgnpow(sin(2 * pi * i / m), 2 / n)), hw * sgnpow(cos(2 * pi * i / m), 2 / n)) for i in range(m)]
+def xst(u, vt, vb, hw, n=2.6) = ((1000 - u) * S, oval((227 - vt) * S, (227 - vb) * S, hw, n))
+def zsl(v, uf, ur, hw, n=4.0, m=40) = ((227 - v) * S, [((2000 - uf - ur) * S / 2 + (ur - uf) * S / 2 * sgnpow(cos(2 * pi * i / m), 2 / n), hw * sgnpow(sin(2 * pi * i / m), 2 / n)) for i in range(m)])
+def xcyl(r, u0, u1, v=227, segs=48) = cyl(r, abs(u1 - u0) * S, axis=x, segs=segs, at=((2000 - u0 - u1) * S / 2, 0, (227 - v) * S))
+def side(pts, y0, y1) = extrude2d(P(pts), y0, y1, plane="xz")
+def slab(u0, u1, v0, v1, y0, y1) = box((u1 - u0) * S, y1 - y0, (v1 - v0) * S, at=((2000 - u0 - u1) * S / 2, (y0 + y1) / 2, (454 - v0 - v1) * S / 2))
+def pin(u, v, r, y0, y1) = cyl(r, y1 - y0, axis=y, segs=32, at=((1000 - u) * S, (y0 + y1) / 2, (227 - v) * S))
+
+# ---------------- muzzle device and barrel ----------------
+_mz_slots = [box(28, 3.0, 8, at=(fx(126), 0, 10)) | rot(a, 0, 0) for a in [0, 48, 96]]
+_mz_grooves = [pipe(11.6, 9.6, 1.4, segs=48) | rot(0, 90, 0) | move(fx(u), 0, 0) for u in [158, 167]]
+muzzle = xcyl(10.25, 94, 177) | cut(_mz_grooves) | cut(_mz_slots) | add(xcyl(8.0, 170, 200))
+  | add(xcyl(10.3, 179, 188)) | add(xcyl(9.7, 188, 202, segs=8)) | cut(cyl(3.2, 24, axis=x), at=(fx(94), 0, 0))
+  | mat("steel", color=(0.27, 0.255, 0.235), metallic=0.75, roughness=0.45) | group("K2/barrel")
+
+barrel = revolve([(0, fx(965)), (9.5, fx(965)), (9.5, 150), (8.2, 160), (8.2, 232), (7.3, 240), (7.3, 300), (6.9, 318), (6.9, fx(186)), (0, fx(186))], segs=48) | rot(0, 90, 0)
+  | mat("steel", color=(0.27, 0.255, 0.235), metallic=0.75, roughness=0.45) | group("K2/barrel")
+
+front_band = xcyl(8.8, 465, 498) | add(slab(470, 483, 236, 256, -3, 3))
+  | mat("steel", color=(0.27, 0.255, 0.235), metallic=0.75, roughness=0.45) | group("K2/barrel")
+front_swivel = tube([(fx(u), 0, fz(v)) for (u, v) in [(479, 255), (474.5, 269), (478, 283), (487, 293), (486.5, 279), (479, 255)]], r=1.7)
+  | mat("steel", color=(0.27, 0.255, 0.235), metallic=0.75, roughness=0.45) | group("K2/barrel")
+
+# ---------------- gas block, front sight, gas tube ----------------
+gas_block = xcyl(10.6, 385, 422) | add(slab(387, 422, 240, 264, -5, 5)) | add(slab(403, 420, 258, 268, -4, 4))
+  | add(xcyl(8.2, 387, 452, v=187)) | add(slab(387, 423, 190, 218, -6.2, 6.2))
+  | add([pin(393, 240, 1.7, -11.6, 11.6), pin(408, 240, 1.7, -11.6, 11.6)]) | cut(xcyl(5.45, 370, 470, v=187))
+  | mat("steel", color=(0.27, 0.255, 0.235), metallic=0.75, roughness=0.45) | group("K2/front_sight")
+
+_hood_side = side([(392, 176), (392, 140), (396, 124), (403, 112), (414, 111), (420, 119), (423, 134), (425, 150), (425, 176)], -16, 16)
+_hood_front = rect2d(13.5, 20, at=(0, 39.5)) | union2d(circle2d(10.4, at=(0, 55.4))) | cut2d(circle2d(8.0, at=(0, 55)))
+# thumb-wheel base of the post, then the post itself seen through the ring
+front_sight = extrude2d(_hood_front, fx(430), fx(385), plane="yz") | intersect(_hood_side)
+  | add(cyl(2.8, 4.5, at=(fx(408), 0, 47.5))) | add(cyl(1.0, 10, at=(fx(408), 0, 53.5)))
+  | mat("steel", color=(0.27, 0.255, 0.235), metallic=0.75, roughness=0.45) | group("K2/front_sight")
+
+gas_tube = xcyl(6.2, 450, 955, v=187) | cut(xcyl(5.3, 440, 965, v=187)) | cut(cyl(1.6, 4, axis=y), at=(fx(503), 6.2, fz(193)))
+  | mat("black_steel", color=(0.09, 0.09, 0.095), metallic=0.7, roughness=0.38) | group("K2/barrel")
+
+# ---------------- upper receiver ----------------
+_up_side = side([(955, 171), (961, 169), (984, 173), (1158, 173), (1172, 176), (1283, 172), (1288, 164), (1300, 156), (1314, 154), (1322, 162), (1318, 200), (1310, 214), (1290, 222), (1245, 252), (955, 252)], -20, 20)
+_up_sect = extrude2d(rect2d(32, 70.5, at=(0, -3.75), r=8, segs=6), fx(1330), fx(950), plane="yz")
+_ridge = [slab(985, 1250, 200, 205, sy * 16 - 0.9, sy * 16 + 0.9) for sy in [-1, 1]]
+_fence = tube([(fx(1316), 15.7, fz(170)), (fx(1316), 15.7, fz(212)), (fx(1298), 15.7, fz(226)), (fx(1250), 15.7, fz(248))], r=1.3)
+  | add(tube([(fx(1316), -15.7, fz(170)), (fx(1316), -15.7, fz(214)), (fx(1288), -15.7, fz(234)), (fx(1240), -15.7, fz(246)), (fx(1122), -15.7, fz(248))], r=1.2))
+_slot = slab(1014, 1214, 198, 211.5, -19, -5)
+_port = extrude2d(rect2d(56, 17, at=(-13, 0.4), r=4, segs=6), -20, -4, plane="xz")
+_oval = extrude2d(slot2d(21, 10, at=(fx(1215), fz(205.5))), -20, -5, plane="xz")
+_tunnel = extrude2d(circle2d(12.6) | union2d(circle2d(7.0, at=(0, 22.96))) | union2d(rect2d(12.4, 17, at=(0, 14))), -215, 16, plane="yz")
+_rod_hole = cyl(5.3, 20, axis=x, at=(22, 0, 22.96))
+_lip = extrude2d(rect2d(61, 22, at=(-13, 0.4), r=6, segs=6) | cut2d(rect2d(56, 17, at=(-13, 0.4), r=4, segs=6)), -16.7, -15.2, plane="xz")
+_lug = side([(958, 246), (979, 246), (979, 266), (970, 270), (960, 265)], -5.9, 5.9)
+upper = _up_side | intersect(_up_sect) | add(_ridge) | add(slab(1007, 1052, 193, 208, 15.0, 17.0))
+  | add(_lip) | add(_lug)
+  | add(side([(957, 206), (962, 202), (1246, 202), (1256, 210), (1256, 220), (1228, 242), (962, 242), (957, 238)], 15.4, 16.7))
+  | add(slab(962, 983, 167, 176, -7, 7)) | add(side([(1280, 178), (1287, 165), (1298, 162), (1312, 161), (1322, 167), (1322, 180)], -11, 11)) | add(_fence) | cut([_slot, _port, _oval, _tunnel, _rod_hole])
+  | mat("receiver", color=(0.215, 0.21, 0.195), metallic=0.6, roughness=0.48) | group("K2/receiver")
+
+# ---------------- rear sight ----------------
+_tower = side([(1158, 178), (1167, 170), (1177, 156), (1192, 150), (1203, 134), (1209, 128), (1222, 124), (1240, 123), (1256, 126), (1266, 131), (1272, 137), (1277, 146), (1281, 154), (1286, 164), (1292, 178)], -13, 13)
+_screws = [pin(1212, 147, 4.3, 12.4, 14.6), pin(1244, 153, 4.3, 12.4, 14.6)]
+_screw_slots = [slab(1205, 1219, 146, 148, 13.6, 16), slab(1237, 1251, 152, 154, 13.6, 16)]
+_knob_l = pin(1263, 143, 6.8, 12.4, 16.0) | cut(slab(1253, 1273, 141.8, 144.2, 14.8, 18))
+rear_sight = _tower | cut(box(70, 11, 30, at=(fx(1232), 0, 56))) | add(_screws) | cut(_screw_slots) | add(_knob_l)
+  | mat("receiver", color=(0.215, 0.21, 0.195), metallic=0.6, roughness=0.48) | group("K2/receiver")
+
+rear_aperture = cyl(5, 12.4, axis=y, segs=32, at=(fx(1241), 0, 43)) | add(extrude2d(circle2d(5.2, at=(0, 49)) | cut2d(circle2d(1.1, at=(0, 49))), fx(1244), fx(1238), plane="yz"))
+  | mat("black_steel", color=(0.09, 0.09, 0.095), metallic=0.7, roughness=0.38) | group("K2/receiver")
+
+_wd_holes = [pin(1263 + 10.5 * cos(a), 146 - 10.5 * sin(a), 1.3, -20, -15.2) for a in [pi / 4, 3 * pi / 4, 5 * pi / 4, 7 * pi / 4]]
+windage_drum = pin(1263, 146, 9.6, -16.6, -12.5) | cut(_wd_holes) | add(pin(1263, 146, 2.4, -18.2, -15))
+  | mat("black_steel", color=(0.09, 0.09, 0.095), metallic=0.7, roughness=0.38) | group("K2/receiver")
+
+# ---------------- lower receiver ----------------
+_lo_side = side([(978, 250), (1245, 250), (1290, 222), (1310, 214), (1318, 198), (1318, 166), (1330, 163), (1345, 168), (1358, 178), (1367, 190), (1373, 198), (1373, 290), (1345, 294), (1320, 298), (1303, 299), (1205, 328), (1196, 312), (1113, 310), (1105, 320), (1102, 345), (1096, 347), (978, 320), (973, 308), (977, 300), (978, 280), (968, 278), (961, 270), (961, 259), (968, 253)], -13.5, 13.5)
+_lo_sect = extrude2d(rect2d(27, 150, at=(0, -30), r=3.5, segs=4), fx(1400), fx(940), plane="yz")
+_magwell = side([(978, 262), (1100, 262), (1100, 344), (1096, 347), (978, 320)], -15.2, 15.2)
+  | intersect(extrude2d(rect2d(fx(978) - fx(1102), 30.4, at=((fx(978) + fx(1102)) / 2, 0), r=3, segs=4), -90, 0, plane="xy"))
+_mag_lip = side([(975, 309), (986, 311), (1097, 337), (1100, 344), (1096, 347), (979, 320)], -16.1, 16.1)
+_magcav = side([(982.5, 236), (1092, 236), (1092, 330), (1088, 420), (960, 420), (982.5, 330)], -13, 13)
+_pocket = slab(1112, 1232, 236, 296, -9.5, 9.5)
+_lug_slot = side([(954, 240), (981.5, 240), (981.5, 268), (970, 273), (956, 268)], -6.2, 6.2)
+lower = _lo_side | intersect(_lo_sect) | add(_magwell) | add(_mag_lip) | add(pin(971, 265, 7.4, -13.5, 13.5)) | add([slab(1045, 1077, 250, 321, 13.0, 16.0), slab(1000, 1098, 262, 314, -16.0, -14.8)]) | cut([_magcav, _pocket, _lug_slot])
+  | mat("receiver", color=(0.215, 0.21, 0.195), metallic=0.6, roughness=0.48) | group("K2/receiver")
+
+# ---------------- controls and pins ----------------
+mag_catch = pin(1060, 285, 7.2, 13.2, 16.2) | cut(pipe(5.4, 4.4, 1.6) | rot(90, 0, 0) | move(fx(1060), 16.2, fz(285))) | add(slab(1060, 1113, 281, 293, 13.0, 15.2)) | add(pin(1110, 287, 3.4, 13, 16.4))
+  | mat("receiver_edge", color=(0.25, 0.245, 0.225), metallic=0.65, roughness=0.42) | group("K2/controls")
+mag_release = pin(1113, 289, 5.2, -18.5, -13) | add(pipe(8.2, 6.2, 2.6) | rot(90, 0, 0) | move(fx(1113), -14.2, fz(289)))
+  | mat("black_steel", color=(0.12, 0.12, 0.12), metallic=0.7, roughness=0.4) | group("K2/controls")
+
+_bc_body = side([(1090, 246), (1102, 243), (1119, 247), (1121, 272), (1112, 278), (1092, 276), (1088, 262)], 12.8, 15.6)
+_bc_paddle = side([(1103, 224), (1115, 223), (1118, 228), (1117, 250), (1104, 250), (1101, 232)], 13.5, 18.0)
+_bc_ridges = [slab(1098, 1122, v, v + 1.7, 17.2, 19) for v in [227, 232, 237, 242]]
+bolt_catch = _bc_body | add(_bc_paddle) | cut(_bc_ridges) | cut(pin(1105, 262, 2.4, 13.8, 18))
+  | mat("receiver_edge", color=(0.25, 0.245, 0.225), metallic=0.65, roughness=0.42) | group("K2/controls")
+
+selector = side([(1197, 273), (1205, 271), (1214, 272), (1232, 271), (1240, 275), (1243, 282), (1238, 290), (1230, 292), (1214, 288), (1205, 289), (1197, 284), (1196, 278)], 13.0, 16.4)
+  | add(pin(1205, 280, 4.6, 13, 20))
+  | mat("receiver_edge", color=(0.25, 0.245, 0.225), metallic=0.65, roughness=0.42) | group("K2/controls")
+
+pins = pin(1143, 279, 2.1, -14.1, 14.1) | add([pin(1180, 293, 1.9, -14.1, 14.1), pin(1247, 292, 4.0, -14.3, -12)])
+  | mat("black_steel", color=(0.14, 0.14, 0.135), metallic=0.7, roughness=0.4) | group("K2/controls")
+
+pivot_pin = pin(968, 262, 3.5, -14.6, 14.4) | add(pin(968, 262, 4.9, 14.2, 15.9)) | cut(slab(962, 974, 261, 263, 15.2, 17))
+  | mat("black_steel", color=(0.14, 0.14, 0.135), metallic=0.7, roughness=0.4) | group("K2/controls")
+
+trigger_guard = extrude2d(P([(1099, 312), (1112, 307), (1197, 307), (1206, 320), (1206, 348), (1200, 359), (1188, 368), (1122, 368), (1109, 361), (1100, 345)]), -5, 5, holes=[P([(1114, 333), (1118, 325), (1125, 321), (1136, 319), (1184, 319), (1193, 323), (1199, 330), (1201, 340), (1198, 350), (1191, 356), (1180, 359), (1137, 359), (1124, 356), (1116, 348)])], plane="xz")
+  | mat("receiver", color=(0.215, 0.21, 0.195), metallic=0.6, roughness=0.48) | group("K2/controls")
+trigger = side([(1169, 309), (1180, 311), (1187, 325), (1188, 340), (1184, 352), (1175, 361), (1171, 357), (1178, 346), (1180, 334), (1176, 323), (1168, 316)], -3, 3)
+  | mat("black_steel", color=(0.09, 0.09, 0.095), metallic=0.7, roughness=0.38) | group("K2/controls")
+
+# ---------------- pistol grip ----------------
+_grip_side = side([(1200, 326), (1201, 345), (1202, 356), (1216, 357), (1222, 365), (1247, 412), (1270, 451), (1272, 470), (1276, 481), (1286, 485), (1296, 483), (1340, 463), (1369, 449), (1374, 440), (1364, 430), (1326, 387), (1297, 353), (1290, 342), (1289, 332), (1292, 322), (1300, 313), (1309, 306), (1322, 299), (1320, 291), (1202, 318)], -20, 20)
+_grip_loft = loft([zsl(488, 1270, 1382, 15.2), zsl(465, 1272, 1376, 15.2), zsl(440, 1263, 1375, 15.0), zsl(400, 1239, 1339, 14.8), zsl(370, 1223, 1312, 14.8), zsl(355, 1203, 1300, 14.6), zsl(345, 1199, 1294, 14.4), zsl(325, 1199, 1292, 14.0), zsl(310, 1196, 1305, 14.0), zsl(298, 1190, 1324, 13.8), zsl(286, 1190, 1324, 13.8)])
+_panel = [(1243, 366), (1276, 354), (1340, 430), (1296, 447)]
+grip = _grip_loft | intersect(_grip_side) | add([side(_panel, 13.0, 15.05), side(_panel, -15.05, -13.0)]) | cut([pin(1283, 470, 2.4, 12.5, 20), pin(1283, 470, 2.4, -20, -12.5)])
+  | mat("polymer", color=(0.06, 0.06, 0.07), metallic=0.0, roughness=0.46) | group("K2/furniture")
+
+def qu(a, b) = (1 - a) * (1 - b) * 1243 + (1 - a) * b * 1276 + a * b * 1340 + a * (1 - b) * 1296
+def qv(a, b) = (1 - a) * (1 - b) * 366 + (1 - a) * b * 354 + a * b * 430 + a * (1 - b) * 447
+_chk_l = cone(1.1, 0.18, 0.75, segs=4, z0=0) | rot(-90, 0, 0) | rot(0, 33, 0) | mat("polymer", color=(0.06, 0.06, 0.07), metallic=0.0, roughness=0.5)
+_chk_r = cone(1.1, 0.18, 0.75, segs=4, z0=0) | rot(90, 0, 0) | rot(0, 33, 0) | mat("polymer", color=(0.06, 0.06, 0.07), metallic=0.0, roughness=0.5)
+checker_l = inst(_chk_l, at=[((1000 - qu((i + 0.5) / 48, (j + 0.5 + 0.5 * (i % 2)) / 9.5)) * S, 15.0, (227 - qv((i + 0.5) / 48, (j + 0.5 + 0.5 * (i % 2)) / 9.5)) * S) for i in range(48) for j in range(9)], name="chk_l", group="K2/furniture/checkering")
+checker_r = inst(_chk_r, at=[((1000 - qu((i + 0.5) / 48, (j + 0.5 + 0.5 * (i % 2)) / 9.5)) * S, -15.0, (227 - qv((i + 0.5) / 48, (j + 0.5 + 0.5 * (i % 2)) / 9.5)) * S) for i in range(48) for j in range(9)], name="chk_r", group="K2/furniture/checkering")
+
+# ---------------- folding stock ----------------
+# one station per traced outline sample: the loft itself carries the side silhouette
+_stations = [(1800, 195, 387, 15.0), (1792, 193, 389, 15.6), (1784, 192, 390, 15.9), (1770, 192, 391, 16.0), (1756, 192, 391, 16.0), (1742, 193, 388, 16.0), (1728, 196, 380, 15.7), (1714, 200, 373, 15.4), (1700, 204, 365, 15.1), (1686, 207, 358, 14.8), (1658, 208, 342, 14.2), (1630, 208, 329, 13.6), (1602, 209, 318, 13.2), (1574, 209, 309, 13.1), (1546, 209, 302, 13.0), (1520, 210, 298, 13.0), (1490, 210, 296, 13.0), (1460, 210, 294, 13.1), (1434, 211, 293, 13.3), (1420, 210, 292, 13.4), (1406, 207, 291, 13.7), (1392, 202, 291, 14.0), (1378, 196, 290, 14.2), (1371, 195, 290, 14.2)]
+_stock_loft = loft([xst(u, vt, vb, hw, 3) for (u, vt, vb, hw) in _stations]) | rot(0, 90, 0)
+_rear_edge = [(1799, 205), (1799, 218), (1796, 228), (1793, 245), (1790, 265), (1788, 285), (1788, 318), (1789, 336), (1790, 355), (1790, 375), (1787, 384), (1782, 392)]
+_stock_all = _stock_loft | intersect(side([(1360, 175), (1786, 175), (1795, 194)] + _rear_edge + [(1782, 410), (1360, 410)], -30, 30))
+stock = _stock_all | cut(side([(1766, 150), (1850, 150), (1850, 450), (1766, 450)], -40, 40))
+  | mat("polymer", color=(0.06, 0.06, 0.07), metallic=0.0, roughness=0.4) | group("K2/stock")
+_butt_ridges = [cyl(0.9, 24, axis=y, at=(fx(u), 0, fz(v))) for (u, v) in [(1794.6, 224), (1793.4, 236), (1791, 248), (1788.6, 260), (1786.6, 272), (1786.4, 284), (1787.8, 296), (1788.6, 308), (1789.2, 320), (1789.6, 332), (1789.9, 344), (1789.9, 356), (1789.7, 368)]]
+butt_plate = _stock_all | intersect(side([(1768, 150), (1850, 150), (1850, 450), (1768, 450)], -40, 40)) | add(_butt_ridges)
+  | mat("rubber", color=(0.045, 0.045, 0.05), metallic=0.0, roughness=0.7) | group("K2/stock")
+stock_seam = _stock_loft | intersect(side([(1764, 196), (1771, 196), (1771, 388), (1764, 388)], -14.6, 14.6))
+  | mat("void", color=(0.015, 0.015, 0.015), metallic=0.0, roughness=0.9) | group("K2/stock")
+
+hinge = cyl(5.0, fz(192) - fz(293), at=(fx(1362), -17, (fz(192) + fz(293)) / 2))
+  | add([cyl(8.8, fz(a) - fz(b), at=(fx(1362), -17, (fz(a) + fz(b)) / 2)) for (a, b) in [(196, 222), (226, 262), (266, 291)]])
+  | add(slab(1343, 1382, 197, 290, -16.6, -12)) | add(ellipsoid(6.2, 6.2, 3.0, at=(fx(1362), -17, fz(194))))
+  | cut(pin(1362, 278, 2.2, -30, -23))
+  | mat("receiver_edge", color=(0.25, 0.245, 0.225), metallic=0.65, roughness=0.42) | group("K2/stock")
+hinge_swivel = tube([(fx(u), -17, fz(v)) for (u, v) in [(1350, 286), (1376, 286), (1366, 305), (1360, 305), (1350, 286)]], r=1.7)
+  | mat("black_steel", color=(0.09, 0.09, 0.095), metallic=0.7, roughness=0.38) | group("K2/stock")
+
+rear_swivel = tube([(fx(u), 17.2, fz(v)) for (u, v) in [(1346, 222), (1352, 218), (1370, 218), (1376, 225), (1374, 280), (1369, 287), (1349, 287), (1343, 280), (1343, 262), (1327, 257), (1325, 245), (1343, 240), (1346, 222)]], r=1.8)
+  | add(slab(1321, 1334, 238, 264, 12.8, 18.0))
+  | mat("black_steel", color=(0.09, 0.09, 0.095), metallic=0.7, roughness=0.38) | group("K2/stock")
+
+include("k2_internal.sculta")
+include("k2_markings.sculta")
