@@ -96,9 +96,14 @@ class Unit:
 
     def move(self, t0, t1, to=None, d=None, r=None, pivot=None):
         """Hold until t0, then reach the new pose at t1 (in the current parent's frame)."""
-        _, pose, parent = self.keys[-1]
+        prev_t, prev_pose, parent = self.keys[-1]
+        pose = prev_pose
         if pivot is not None:
-            pose = Pose.from_matrix(pose.matrix(), pivot)
+            pivot = Vector(pivot)
+            if (pivot - prev_pose.p).length > 1e-9:
+                pose = Pose.from_matrix(prev_pose.matrix(), pivot)
+                if t0 > prev_t:
+                    self.keys.append((t0, prev_pose, parent))
         target = Vector(to) if to is not None else pose.t + Vector(d) if d is not None else pose.t.copy()
         self.keys.append((t0, pose, parent))
         self.keys.append((t1, Pose(target, pose.r if r is None else r, pose.p), parent))
